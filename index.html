@@ -53,9 +53,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}.ambient{posit
 (()=>{'use strict';
 const $=id=>document.getElementById(id),canvas=$('c'),ctx=canvas.getContext('2d'),game=$('game'),overlay=$('overlay'),card=$('card');
 const STORE='tgky_protocol_v3',base=[1,1.15,1.30,1.50,1.70],names=['LEARNING','ADAPTING','PREDICTING','COUNTERPLAY','PROTOCOL'];
-const defaults={orientation:'auto',music:false,sound:true,vibration:false,particles:'medium',reducedMotion:false};
+const defaults={orientation:'portrait',music:false,sound:true,vibration:false,particles:'medium',reducedMotion:false};
 let saved={};try{saved=JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch(e){}
-let settings={...defaults,...saved.settings},history=saved.history||{},best=saved.best||0,bestCombo=saved.bestCombo||0,completed=saved.completed||0,achievements=saved.achievements||[],missionProgress=saved.missionProgress||{};
+let settings={...defaults,...saved.settings}; if(settings.orientation==='auto')settings.orientation='portrait'; let history=saved.history||{},best=saved.best||0,bestCombo=saved.bestCombo||0,completed=saved.completed||0,achievements=saved.achievements||[],missionProgress=saved.missionProgress||{};
 let W=0,H=0,dpr=1,orientationNow='',raf=0,last=0,run=false,paused=false,screen='intro',audio=null,muted=!settings.sound;
 let stats,roundRows=[],objects=[],particles=[],stars=[],keys={left:false,right:false},player,spawnClock=0,roundClock=0,totalTime=0,gameTime=0,combo=0,comboPeak=0,shield=0,power=null,event=null,eventClock=0,eventDone={},coreCollected=false,toastTimer=0,msgTimer=0,freeze=0,roundStartLives=3,runStarted=0,shake=0;
 const roundNames=['LEARNING','ADAPTING','PREDICTING','COUNTERPLAY','PROTOCOL'];
@@ -70,7 +70,7 @@ function toast(t){let el=$('toast');el.textContent=t;el.style.opacity=1;clearTim
 function setScreen(html,name){screen=name;card.innerHTML=html;overlay.style.display='flex';$('pause').style.display='none';$('controls').style.display='none'}
 function hideScreen(){overlay.style.display='none';$('pause').style.display='';$('controls').style.display='flex'}
 function welcome(){let known=history.runs>0;setScreen(`<div class="eyebrow">ADAPTIVE ENGINE: ONLINE</div><h1 class="hero">THE GAME<br>THAT KNOWS<br><span>YOU</span></h1><p class="sub">It watches your choices.<br>It notices your habits.<br>Then it adapts to you.</p><div class="online"><i class="dot"></i> ${known?'WELCOME BACK · THE PROTOCOL REMEMBERS':'SYSTEM READY · A NEW PROFILE BEGINS'}</div><div class="actions"><button class="btn" id="begin">START THE PROTOCOL</button><button class="btn secondary" id="how">HOW IT WORKS</button></div><p class="tiny">A / D or ← / → · Touch, hold or swipe to move<br>Best score ${best.toLocaleString()} · ${history.runs||0} previous runs</p>`, 'intro');$('begin').onclick=orientationScreen;$('how').onclick=tutorial}
-function orientationScreen(){let chosen=settings.orientation;setScreen(`<div class="eyebrow">PLAYER SETUP · 01</div><h2 class="sectiontitle">HOW DO YOU WANT TO PLAY?</h2><p class="bodycopy">Choose your preferred orientation. The interface can still respond if your device rotates.</p><div class="choice"><button class="btn secondary ${chosen==='portrait'?'selected':''}" data-o="portrait">📱 PORTRAIT</button><button class="btn secondary ${chosen==='landscape'?'selected':''}" data-o="landscape">▰ LANDSCAPE</button></div><button class="btn secondary" data-o="auto">AUTO · FOLLOW DEVICE</button><p class="tiny" id="pref">PREFERENCE: ${chosen.toUpperCase()}</p><div class="actions" style="margin-top:18px"><button class="btn" id="continue">CONFIRM PREFERENCE</button></div>`, 'orientation');card.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{settings.orientation=b.dataset.o;card.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('selected',x===b));$('pref').textContent='PREFERENCE: '+settings.orientation.toUpperCase()});$('continue').onclick=()=>{persist();tutorial()}}
+function orientationScreen(){let chosen=settings.orientation;setScreen(`<div class="eyebrow">PLAYER SETUP · 01</div><h2 class="sectiontitle">HOW DO YOU WANT TO PLAY?</h2><p class="bodycopy">Choose your preferred orientation. The interface can still respond if your device rotates.</p><div class="choice"><button class="btn secondary ${chosen==='portrait'?'selected':''}" data-o="portrait">📱 PORTRAIT</button><button class="btn secondary ${chosen==='landscape'?'selected':''}" data-o="landscape">▰ LANDSCAPE</button></div><p class="tiny" id="pref">PREFERENCE: ${chosen.toUpperCase()}</p><div class="actions" style="margin-top:18px"><button class="btn" id="continue">CONFIRM PREFERENCE</button></div>`, 'orientation');card.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{settings.orientation=b.dataset.o;card.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('selected',x===b));$('pref').textContent='PREFERENCE: '+settings.orientation.toUpperCase()});$('continue').onclick=()=>{persist();tutorial()}}
 function tutorial(){setScreen(`<div class="eyebrow">INTELLIGENCE BRIEFING</div><h2 class="sectiontitle">THE PROTOCOL LEARNS</h2><p class="bodycopy">Every meaningful choice becomes part of your player profile.</p><div class="learn-grid"><div class="learn"><b>01 · OBSERVE</b>Movement, direction, reaction speed and accuracy.</div><div class="learn"><b>02 · REMEMBER</b>Misses, combos, risk-taking and power-up use.</div><div class="learn"><b>03 · ADAPT</b>Spawn pace, target mix and personalized counterplay.</div><div class="learn"><b>04 · CHALLENGE</b>Can you become unpredictable enough to beat it?</div></div><p class="bodycopy">Collect green and pink targets. Avoid orange hazards. Cyan and violet objects grant abilities or adaptive bonuses. Missed targets are recorded, not punished with a life loss.</p><div class="actions"><button class="btn" id="launch">ENTER THE PROTOCOL</button><button class="btn ghost" id="back">BACK</button></div>`,'tutorial');$('launch').onclick=start;$('back').onclick=orientationScreen}
 function initialStats(){return{score:0,lives:3,targets:0,missed:0,hazards:0,mistakes:0,reaction:[],targetTimes:[],moveDistance:0,moveTime:0,leftTime:0,rightTime:0,moveSamples:0,aggressive:0,cautious:0,combo:0,comboPeak:0,powerups:0,rounds:0,level:1,fastest:Infinity,perfect:0,success:0,attempts:0,adaptiveWins:0,events:[],survival:0,accuracy:0,finalDifficulty:1,roundRows:[],livesAtStart:3,runId:Date.now()}}
 function start(){stats=initialStats();coreCollected=false;objects=[];particles=[];player={x:.5,y:.83,vx:0,angle:0,trail:[]};round=1;roundClock=0;totalTime=0;spawnClock=.6;combo=0;comboPeak=0;shield=0;power=null;event=null;eventClock=0;eventDone={};freeze=0;runStarted=performance.now();roundStartLives=3;run=true;paused=false;hideScreen();$('pause').textContent='Ⅱ';showMessage('SYSTEM ONLINE · OBSERVING');beep(620,.1);last=performance.now()}
@@ -95,7 +95,7 @@ function report(won,grade){let rt=avg(stats.reaction),s=style(),observations=[];
 function metric(k,v){return `<div class="metric"><small>${k}</small><b>${v}</b></div>`}
 function fullAnalysis(won,grade,obs,s){setScreen(`<div class="eyebrow">TGKY · PLAYER DOSSIER</div><h2 class="sectiontitle">FULL PERFORMANCE ANALYSIS</h2><div class="reportlist"><strong>SESSION</strong><br>Rating ${grade} · ${won?'Protocol complete':'Session ended'} · ${stats.survival.toFixed(1)} seconds<br><br><strong>BEHAVIOR SIGNALS</strong><br>Left movement ${(stats.leftTime).toFixed(1)}s · Right movement ${stats.rightTime.toFixed(1)}s<br>Successful actions ${stats.success} · Attempts ${stats.attempts}<br>Movement samples ${stats.moveSamples} · Movement distance ${stats.moveDistance.toFixed(2)}<br>Average reaction ${avg(stats.reaction)?avg(stats.reaction).toFixed(3)+'s':'No reaction samples'}<br>Power-ups ${stats.powerups} · Adaptive events ${stats.events.length}<br><br><strong>OBSERVATIONS</strong><br>${obs.map(x=>'• '+x).join('<br>')}<br><br><strong>MISSIONS</strong><br>Collect 20 targets · ${stats.targets}/20<br>Combo x10 · ${comboPeak>=10?'Complete':'Incomplete'}<br>Collect 3 power-ups · ${stats.powerups}/3<br>80% accuracy · ${(stats.accuracy*100).toFixed(1)}%<br><br><strong>ACHIEVEMENTS</strong><br>${achievements.length?achievements.join(' · '):'No achievements unlocked yet.'}</div><div class="actions"><button class="btn" id="backreport">BACK TO REPORT</button></div>`, 'analysis');$('backreport').onclick=()=>report(won,grade)}
 function pauseScreen(){paused=true;setScreen(`<div class="eyebrow">SESSION SUSPENDED</div><h2 class="sectiontitle">PAUSED</h2><p class="sub">The protocol is holding your place. All gameplay motion is frozen.</p><div class="actions"><button class="btn" id="resume">RESUME</button><button class="btn secondary" id="restart">RESTART</button><button class="btn secondary" id="settings">SETTINGS</button><button class="btn ghost" id="home">MAIN MENU</button></div>`, 'pause');$('resume').onclick=()=>{paused=false;hideScreen();last=performance.now()};$('restart').onclick=start;$('settings').onclick=()=>settingsScreen(true);$('home').onclick=()=>{run=false;paused=false;welcome()}}
-function settingsScreen(fromPause=false){setScreen(`<div class="eyebrow">PERSONALIZATION</div><h2 class="sectiontitle">SETTINGS</h2><div class="settingrow">Display mode <select id="setorientation"><option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div><div class="settingrow">Sound effects <input id="setsound" type="checkbox"></div><div class="settingrow">Music ambience <input id="setmusic" type="checkbox"></div><div class="settingrow">Vibration <input id="setvibe" type="checkbox"></div><div class="settingrow">Particle quality <select id="setparticles"><option>low</option><option>medium</option><option>high</option></select></div><div class="settingrow">Reduced motion <input id="setmotion" type="checkbox"></div><div class="actions" style="margin-top:18px"><button class="btn" id="saveSettings">SAVE SETTINGS</button><button class="btn ghost" id="cancelSettings">BACK</button></div>`, 'settings');$('setorientation').value=settings.orientation;$('setsound').checked=settings.sound;$('setmusic').checked=settings.music;$('setvibe').checked=settings.vibration;$('setparticles').value=settings.particles;$('setmotion').checked=settings.reducedMotion;$('saveSettings').onclick=()=>{settings={orientation:$('setorientation').value,sound:$('setsound').checked,music:$('setmusic').checked,vibration:$('setvibe').checked,particles:$('setparticles').value,reducedMotion:$('setmotion').checked};muted=!settings.sound;persist();toast('PREFERENCES SAVED');fromPause?pauseScreen():welcome()};$('cancelSettings').onclick=()=>fromPause?pauseScreen():welcome()}
+function settingsScreen(fromPause=false){setScreen(`<div class="eyebrow">PERSONALIZATION</div><h2 class="sectiontitle">SETTINGS</h2><div class="settingrow">Display mode <select id="setorientation"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div><div class="settingrow">Sound effects <input id="setsound" type="checkbox"></div><div class="settingrow">Music ambience <input id="setmusic" type="checkbox"></div><div class="settingrow">Vibration <input id="setvibe" type="checkbox"></div><div class="settingrow">Particle quality <select id="setparticles"><option>low</option><option>medium</option><option>high</option></select></div><div class="settingrow">Reduced motion <input id="setmotion" type="checkbox"></div><div class="actions" style="margin-top:18px"><button class="btn" id="saveSettings">SAVE SETTINGS</button><button class="btn ghost" id="cancelSettings">BACK</button></div>`, 'settings');$('setorientation').value=settings.orientation;$('setsound').checked=settings.sound;$('setmusic').checked=settings.music;$('setvibe').checked=settings.vibration;$('setparticles').value=settings.particles;$('setmotion').checked=settings.reducedMotion;$('saveSettings').onclick=()=>{settings={orientation:$('setorientation').value,sound:$('setsound').checked,music:$('setmusic').checked,vibration:$('setvibe').checked,particles:$('setparticles').value,reducedMotion:$('setmotion').checked};muted=!settings.sound;persist();toast('PREFERENCES SAVED');fromPause?pauseScreen():welcome()};$('cancelSettings').onclick=()=>fromPause?pauseScreen():welcome()}
 $('pause').onclick=()=>{if(run&&!paused)pauseScreen()};$('sound').onclick=()=>{settings.sound=!settings.sound;muted=!settings.sound;$('sound').textContent=settings.sound?'♫':'×';persist();toast(settings.sound?'SOUND ON':'SOUND OFF')};
 function bindHold(el,dir){let on=e=>{e.preventDefault();keys[dir]=true;el.setPointerCapture?.(e.pointerId)},off=e=>{e.preventDefault();keys[dir]=false};el.addEventListener('pointerdown',on);['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,off))}
 bindHold($('left'),'left');bindHold($('right'),'right');
@@ -128,10 +128,17 @@ function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw(t)
 
 // ───────────────── TGKY // NEXT-GEN ADAPTIVE LAYER ─────────────────
 const NG_KEY='tgky_nextgen_local_v1';
-let ng={sessions:[],twin:{reaction:50,accuracy:50,speed:50,risk:50,consistency:50,movement:50,predictability:50,recovery:50,adaptability:50},
+let ng={sessions:[],twin:{reaction:0,accuracy:0,speed:0,risk:0,consistency:0,movement:0,predictability:0,recovery:0,adaptability:0},
  totalPlay:0,totalTargets:0,totalHazards:0,totalCombos:0,totalPerfect:0,totalMistakes:0,totalMisses:0,totalPowerups:0,totalXP:0,
  achievements:[],badges:[],titles:[],activeTitle:'FIRST RESPONDER',personality:'CALM',season:1,clutchSuccess:0,clutchFails:0,patternsBroken:0,events:0,challengeWins:0,runSeed:'',training:[],timeline:[],lastGoal:'Improve precision',settings:{quality:'AUTO',largeUI:false,highContrast:false,colorShapes:true,reducedFlashing:false,leftHanded:false,spatialSound:false,stream:false},collections:['ORIGIN'],friends:[],ghosts:[],lastSeen:0};
-try{const x=JSON.parse(localStorage.getItem(NG_KEY)||'null');if(x)ng={...ng,...x,twin:{...ng.twin,...x.twin},settings:{...ng.settings,...x.settings}}}catch(e){}
+try{const x=JSON.parse(localStorage.getItem(NG_KEY)||'null');if(x)ng={...ng,...x,twin:{...ng.twin,...x.twin},settings:{...ng.settings,...x.settings}};
+// Migration: old builds incorrectly initialized every unplayed skill at 50.
+// Reset only untouched profiles; preserve any profile with recorded sessions or gameplay totals.
+if(ng.sessions.length===0 && (ng.totalPlay||0)===0 && Object.values(ng.twin).every(v=>Number(v)===50)){
+  Object.keys(ng.twin).forEach(k=>ng.twin[k]=0);
+  localStorage.setItem(NG_KEY,JSON.stringify(ng));
+}
+}catch(e){}
 function ngSave(){try{localStorage.setItem(NG_KEY,JSON.stringify(ng))}catch(e){toast('LOCAL STORAGE FULL · EXPORT PROFILE')}} 
 function ngAvg(a){return a&&a.length?a.reduce((p,c)=>p+c,0)/a.length:0}
 function ngClamp(n){return Math.max(0,Math.min(100,Math.round(n)))}
@@ -175,7 +182,7 @@ function ngTwinScreen(){
  setScreen(`<div class="eyebrow">LOCAL PLAYER MODEL</div><h2 class="sectiontitle">YOUR DIGITAL TWIN</h2><p class="bodycopy">An evolving estimate built from gameplay behavior—not personal data.</p><div class="ng-grid">${Object.entries(t).map(([k,v])=>ngMetric(k.toUpperCase(),Math.round(v)+'/100 · '+ngMaster(v))).join('')}</div><div class="ng-panel"><h3>PROTOCOL COMPATIBILITY · ${Math.round((t.adaptability+t.consistency+t.recovery)/3)}%</h3><div class="ng-bar"><i style="width:${(t.adaptability+t.consistency+t.recovery)/3}%"></i></div><p class="ng-small">PLAY STYLE · ${t.risk>68?'AGGRESSIVE':t.risk<35?'CAUTIOUS':'BALANCED'} · PREDICTABILITY ${Math.round(t.predictability)}%</p></div><p class="ng-small">${ngStory()}</p><div class="actions"><button class="btn" id="ngBack">BACK TO PROTOCOL</button></div>`,'twin');$('ngBack').onclick=ngWelcome;
 }
 function ngSkills(){
- setScreen(`<div class="eyebrow">ABILITY RECORD · NO ARTIFICIAL POWER</div><h2 class="sectiontitle">SKILL TREE</h2><p class="bodycopy">Badges reflect demonstrated ability. They never boost player power.</p><div class="ng-panel">${ngSkillRows()}</div><div class="ng-panel"><h3>MASTERY BADGES</h3><p class="ng-small">${ng.badges.length?ng.badges.join(' · '):'Play sessions to earn verified skill badges.'}</p></div><div class="actions"><button class="btn" id="ngBack">BACK</button></div>`,'skills');$('ngBack').onclick=ngWelcome;
+ setScreen(`<div class="eyebrow">ABILITY RECORD · NO ARTIFICIAL POWER</div><h2 class="sectiontitle">SKILL TREE</h2><p class="bodycopy">Skills begin at 0 and grow after completed game sessions. Each player profile is saved separately on this device and browser. Badges reflect demonstrated ability; they never boost player power.</p><div class="ng-panel">${ngSkillRows()}</div><div class="ng-panel"><h3>MASTERY BADGES</h3><p class="ng-small">${ng.badges.length?ng.badges.join(' · '):'Play sessions to earn verified skill badges.'}</p></div><div class="actions"><button class="btn" id="ngBack">BACK</button></div>`,'skills');$('ngBack').onclick=ngWelcome;
 }
 function ngTraining(){
  let p=ngPlan();ng.training=p;
@@ -256,5 +263,90 @@ welcome=ngWelcome;
 ngWelcome();
 
 $('sound').textContent=settings.sound?'♫':'×';ngWelcome();last=performance.now();requestAnimationFrame(loop);
+
+/* TGKY STABILITY + ORIENTATION + ADAPTIVE DIRECTOR PATCH */
+const tgkyOriginalResize=resize;
+function tgkyApplyOrientation(){
+  const mode=settings.orientation||'portrait';
+  document.documentElement.dataset.tgkyOrientation=mode;
+  game.classList.toggle('tgky-portrait',mode==='portrait');
+  game.classList.toggle('tgky-landscape',mode==='landscape');
+  // Native orientation lock is best-effort and only works in supported installed browsers.
+  if(mode!=='auto' && window.screen.orientation && typeof window.screen.orientation.lock==='function'){
+    window.screen.orientation.lock(mode).catch(()=>{});
+  } else if(mode==='auto' && window.screen.orientation && typeof window.screen.orientation.unlock==='function') {
+    try{window.screen.orientation.unlock()}catch(e){}
+  }
+  tgkyOriginalResize();
+}
+resize=tgkyApplyOrientation;
+const tgkyOldOrientationScreen=orientationScreen;
+orientationScreen=function(){tgkyOldOrientationScreen();card.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{
+  settings.orientation=b.dataset.o;
+  card.querySelectorAll('[data-o]').forEach(x=>x.classList.toggle('selected',x===b));
+  $('pref').textContent='PREFERENCE: '+settings.orientation.toUpperCase();
+});};
+const tgkyOldPersist=persist;
+persist=function(){try{tgkyOldPersist()}catch(e){toast('SAVE FAILED · STORAGE MAY BE FULL')}};
+// A smoother director: difficulty responds to recent accuracy, reaction time, misses and remaining lives.
+let tgkyDirectorTarget=1,tgkyDirectorMood='BALANCED';
+adapt=function(){
+  const attempts=Math.max(1,stats.attempts),accuracy=stats.success/attempts;
+  const missRate=stats.missed/attempts, hazardRate=stats.hazards/Math.max(1,totalTime/10);
+  const reaction=avg(stats.reaction)||.75;
+  const reflex=Math.max(0,Math.min(1,(.9-reaction)/.65));
+  const performance=accuracy*.48+(1-missRate)*.22+reflex*.30;
+  let multiplier=performance>.84?1.12:performance>.70?1.075:performance>.52?1.02:.94;
+  if(stats.lives===1)multiplier*=.88; else if(stats.lives===2)multiplier*=.96;
+  if(hazardRate>.8)multiplier*=.94;
+  tgkyDirectorTarget=base[round-1]*Math.max(.82,Math.min(1.16,multiplier));
+  tgkyDirectorMood=performance>.78?'CHALLENGE':performance<.48?'RECOVERY':'BALANCED';
+  return tgkyDirectorTarget;
+};
+const tgkyOldUpdate=update;
+update=function(dt){
+  if(!run||paused||!stats)return;
+  tgkyOldUpdate(dt);
+  if(run && $('ngLive')) $('ngLive').dataset.director=tgkyDirectorMood;
+};
+const tgkyOldSpawn=spawn;
+spawn=function(){
+  // Avoid impossible early pressure; introduce counterplay only after enough observations.
+  if(!stats || objects.length>=8)return;
+  tgkyOldSpawn();
+  const latest=objects[objects.length-1];
+  if(latest && round>=3 && stats.attempts>=8 && tgkyDirectorMood==='RECOVERY' && latest.type==='orange' && Math.random()<.55)latest.type='green';
+};
+const tgkyOldStart=start;
+start=function(){
+  keys.left=keys.right=false;
+  tgkyOldStart();
+  difficulty=base[0];
+  tgkyDirectorTarget=difficulty;tgkyDirectorMood='BALANCED';
+  resize();
+};
+const tgkyOldFinish=finish;
+let tgkyFinishing=false;
+finish=function(won){if(tgkyFinishing||!run)return;tgkyFinishing=true;keys.left=keys.right=false;try{tgkyOldFinish(won)}finally{tgkyFinishing=false}};
+// Prevent stuck movement after a tab switch, browser interruption or lost touch capture.
+addEventListener('blur',()=>{keys.left=keys.right=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.left=keys.right=false;if(run&&!paused)pauseScreen()}});
+// Keep the game canvas and controls within small mobile viewports.
+const tgkyStyle=document.createElement('style');
+tgkyStyle.textContent=`
+html,body,#app{min-height:100%;}
+#game{width:min(1180px,100%);height:min(900px,100%);}
+#game.tgky-portrait{width:min(100%,560px);height:min(100%,900px);}
+#game.tgky-landscape{width:min(100%,1180px);height:min(100%,720px);}
+@media(max-width:600px){#app{padding:0}#game{border-radius:0;min-height:100dvh;height:100dvh;width:100%;}#game.tgky-portrait{width:min(100vw,560px);height:100dvh;}#game.tgky-landscape{width:100vw;height:100dvh;} .hud{padding:0 9px}.brand{font-size:8px;letter-spacing:1px}.pill{padding:7px 8px;font-size:9px}.icon{width:32px;height:32px}#controls{bottom:max(12px,env(safe-area-inset-bottom));gap:12px}.control{width:68px;height:54px}}
+@media(max-height:520px){#game{min-height:0}.hud{height:48px}#message{top:58px}.card{padding:16px;max-height:94%;}.hero{font-size:28px}.sub{margin:9px auto 13px}}
+`;
+document.head.appendChild(tgkyStyle);
+settings.orientation=settings.orientation||'auto';tgkyApplyOrientation();
+
 })();
-</script></body></html>
+
+/* TGKY FORCE-ORIENTATION FALLBACK
+   CSS rotates the game when the browser refuses a native Android orientation lock.
+   The canvas uses the untransformed layout dimensions so gameplay remains correctly sized. */
+(function tgkyForceOrientationFallback(){
